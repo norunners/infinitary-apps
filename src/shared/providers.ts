@@ -275,7 +275,7 @@ export const PROVIDER_CATALOG: ReadonlyArray<ProviderCatalogEntry> = [
     name: "Kiro", // i18n-exempt: a product's own name
     tier: "subscription",
     backend: "kiro",
-    roles: ["firstmate", "crewmate"],
+    roles: ["crewmate"],
     accountMode: "spread",
     crewSearch: null,
   },
@@ -522,7 +522,8 @@ export function catalogServesRole(id: string, role: ProviderRole): boolean {
  * way to take them away, so a reader never routes there.
  */
 export function providerFencesReaders(id: string): boolean {
-  return backendForProvider(id) !== "antigravity";
+  const backend = backendForProvider(id);
+  return backend !== "antigravity" && backend !== "kiro";
 }
 
 /** Providers whose accounts ride Pi's in-process runtime. */

@@ -81580,6 +81580,68 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Cannot merge yet: ${place} did not give a clear answer. Your merge is kept and the app tries again shortly.`;
   }
+  function kiroHomeOnly() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يمكن تشغيل مهام Kiro إلا على الكمبيوتر الرئيسي.`;
+      case "de":
+        return `Kiro-Aufgaben können nur auf dem Heimcomputer laufen.`;
+      case "es":
+        return `Las tareas de Kiro solo pueden ejecutarse en el ordenador principal.`;
+      case "fr":
+        return `Les tâches Kiro ne peuvent s’exécuter que sur l’ordinateur principal.`;
+      case "ja":
+        return `Kiro のタスクはホームコンピュータでのみ実行できます。`;
+      case "ko":
+        return `Kiro 작업은 홈 컴퓨터에서만 실행할 수 있습니다.`;
+      case "pt-BR":
+        return `As tarefas do Kiro só podem ser executadas no computador principal.`;
+      case "ru":
+        return `Задачи Kiro можно выполнять только на основном компьютере.`;
+      case "vi":
+        return `Tác vụ Kiro chỉ có thể chạy trên máy tính chính.`;
+      case "zh-Hans":
+        return `Kiro 任务只能在主电脑上运行。`;
+      case "zh-Hant":
+        return `Kiro 工作只能在主電腦上執行。`;
+      case "en-XA":
+        return `[Ķîŕö ţášķš çáñ ŕûñ öñļý öñ ţĥé ĥöɱé çöɱþûţéŕ. ~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Kiro tasks can run only on the home computer.‬`;
+    }
+    return `Kiro tasks can run only on the home computer.`;
+  }
+  function kiroRequestFailed() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعذّر على Kiro إكمال الطلب.`;
+      case "de":
+        return `Kiro konnte die Anfrage nicht abschließen.`;
+      case "es":
+        return `Kiro no pudo completar la solicitud.`;
+      case "fr":
+        return `Kiro n’a pas pu traiter la demande.`;
+      case "ja":
+        return `Kiro はリクエストを完了できませんでした。`;
+      case "ko":
+        return `Kiro가 요청을 완료하지 못했습니다.`;
+      case "pt-BR":
+        return `O Kiro não conseguiu concluir a solicitação.`;
+      case "ru":
+        return `Kiro не удалось выполнить запрос.`;
+      case "vi":
+        return `Kiro không thể hoàn tất yêu cầu.`;
+      case "zh-Hans":
+        return `Kiro 无法完成请求。`;
+      case "zh-Hant":
+        return `Kiro 無法完成請求。`;
+      case "en-XA":
+        return `[Ķîŕö çöûļð ñöţ çöɱþļéţé ţĥé ŕéǫûéšţ. ~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Kiro could not complete the request.‬`;
+    }
+    return `Kiro could not complete the request.`;
+  }
   function kiroSignInChoose() {
     switch (currentLanguage()) {
       case "ar":
@@ -81827,6 +81889,68 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Kiro did not finish signing in. Try again.‬`;
     }
     return `Kiro did not finish signing in. Try again.`;
+  }
+  function kiroToolRestrictions() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يستطيع Kiro فرض قيود الأدوات لهذه المهمة.`;
+      case "de":
+        return `Kiro kann die Werkzeugbeschränkungen für diese Aufgabe nicht durchsetzen.`;
+      case "es":
+        return `Kiro no puede aplicar las restricciones de herramientas de esta tarea.`;
+      case "fr":
+        return `Kiro ne peut pas appliquer les restrictions sur les outils pour cette tâche.`;
+      case "ja":
+        return `Kiro はこのタスクのツール制限を適用できません。`;
+      case "ko":
+        return `Kiro는 이 작업의 도구 제한을 적용할 수 없습니다.`;
+      case "pt-BR":
+        return `O Kiro não pode aplicar as restrições de ferramentas desta tarefa.`;
+      case "ru":
+        return `Kiro не может применить ограничения на инструменты для этой задачи.`;
+      case "vi":
+        return `Kiro không thể áp dụng các giới hạn công cụ cho tác vụ này.`;
+      case "zh-Hans":
+        return `Kiro 无法执行此任务的工具限制。`;
+      case "zh-Hant":
+        return `Kiro 無法套用此工作的工具限制。`;
+      case "en-XA":
+        return `[Ķîŕö çáññöţ éñƒöŕçé ţĥé ţööļ ŕéšţŕîçţîöñš ƒöŕ ţĥîš ţášķ. ~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Kiro cannot enforce the tool restrictions for this task.‬`;
+    }
+    return `Kiro cannot enforce the tool restrictions for this task.`;
+  }
+  function kiroUsageLimit() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `بلغ حساب Kiro هذا حدّ الاستخدام.`;
+      case "de":
+        return `Dieses Kiro-Konto hat sein Nutzungslimit erreicht.`;
+      case "es":
+        return `Esta cuenta de Kiro ha alcanzado su límite de uso.`;
+      case "fr":
+        return `Ce compte Kiro a atteint sa limite d’utilisation.`;
+      case "ja":
+        return `この Kiro アカウントは使用量の上限に達しました。`;
+      case "ko":
+        return `이 Kiro 계정의 사용 한도에 도달했습니다.`;
+      case "pt-BR":
+        return `Esta conta do Kiro atingiu o limite de uso.`;
+      case "ru":
+        return `Этот аккаунт Kiro достиг лимита использования.`;
+      case "vi":
+        return `Tài khoản Kiro này đã đạt giới hạn sử dụng.`;
+      case "zh-Hans":
+        return `此 Kiro 账户已达到用量上限。`;
+      case "zh-Hant":
+        return `此 Kiro 帳號已達使用量上限。`;
+      case "en-XA":
+        return `[Ţĥîš Ķîŕö áççöûñţ ĥáš ŕéáçĥéð îţš ûšáĝé ļîɱîţ. ~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮This Kiro account has reached its usage limit.‬`;
+    }
+    return `This Kiro account has reached its usage limit.`;
   }
   function knowledgeDirectionActivityNoLongerHeard() {
     switch (currentLanguage()) {
@@ -218470,6 +218594,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     keptReviewUnnamed,
     keptSignIn,
     keptUnclear,
+    kiroHomeOnly,
+    kiroRequestFailed,
     kiroSignInChoose,
     kiroSignInCode,
     kiroSignInHow,
@@ -218478,6 +218604,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     kiroSignInStartUrl,
     kiroSignInStartUrlInvalid,
     kiroSignInUnfinished,
+    kiroToolRestrictions,
+    kiroUsageLimit,
     knowledgeDirectionActivityNoLongerHeard,
     knowledgeDirectionActivityNotHeard,
     knowledgeDirectionActivityNowHeard,
@@ -224694,6 +224822,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "keptReviewUnnamed": ["place"],
     "keptSignIn": ["place"],
     "keptUnclear": ["place"],
+    "kiroHomeOnly": [],
+    "kiroRequestFailed": [],
     "kiroSignInChoose": [],
     "kiroSignInCode": [],
     "kiroSignInHow": [],
@@ -224702,6 +224832,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "kiroSignInStartUrl": [],
     "kiroSignInStartUrlInvalid": [],
     "kiroSignInUnfinished": [],
+    "kiroToolRestrictions": [],
+    "kiroUsageLimit": [],
     "knowledgeDirectionActivityNoLongerHeard": [],
     "knowledgeDirectionActivityNotHeard": [],
     "knowledgeDirectionActivityNowHeard": [],

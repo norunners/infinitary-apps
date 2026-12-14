@@ -24,6 +24,12 @@ const SEAT: AccountView = {
 };
 
 describe("rowsForHome", () => {
+  it("reports a Kiro sign-in only to a home that reads it", () => {
+    const account = { ...SEAT, providerId: "kiro" };
+    expect(rowsForHome([account], [])).toEqual([]);
+    expect(rowsForHome([account], ["kiro-accounts"])).toMatchObject([{ providerId: "kiro" }]);
+  });
+
   it("keeps the login and Use on for a home that lists both changes", () => {
     const [row] = rowsForHome([SEAT], ["claude-login-on-account-rows", "account-use-on"]);
     expect(row).toEqual(SEAT);

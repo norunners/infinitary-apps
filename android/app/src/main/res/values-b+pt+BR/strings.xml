@@ -2717,6 +2717,8 @@
     <string name="keptReviewUnnamed">Aguardando revisão: o %1$s retém a mesclagem por uma aprovação obrigatória. Sua mesclagem está guardada e acontece assim que for aprovada.</string>
     <string name="keptSignIn">Ainda não é possível mesclar: o app precisa do login no %1$s. Sua mesclagem está guardada e acontece assim que você fizer login de novo.</string>
     <string name="keptUnclear">Ainda não é possível mesclar: o %1$s não deu uma resposta clara. Sua mesclagem está guardada e o app tenta de novo em breve.</string>
+    <string name="kiroHomeOnly">As tarefas do Kiro só podem ser executadas no computador principal.</string>
+    <string name="kiroRequestFailed">O Kiro não conseguiu concluir a solicitação.</string>
     <string name="kiroSignInChoose">Escolha como esta conta do Kiro faz login.</string>
     <string name="kiroSignInCode">Digite este código na página que abrir e depois volte aqui.</string>
     <string name="kiroSignInHow">Como esta conta do Kiro faz login?</string>
@@ -2725,6 +2727,8 @@
     <string name="kiroSignInStartUrl">Digite o URL de início do seu IAM Identity Center.</string>
     <string name="kiroSignInStartUrlInvalid">Digite um URL de início que comece com https://.</string>
     <string name="kiroSignInUnfinished">O Kiro não terminou o login. Tente de novo.</string>
+    <string name="kiroToolRestrictions">O Kiro não pode aplicar as restrições de ferramentas desta tarefa.</string>
+    <string name="kiroUsageLimit">Esta conta do Kiro atingiu o limite de uso.</string>
     <string name="knowledgeDirectionActivityNoLongerHeard">não é mais ouvida de você</string>
     <string name="knowledgeDirectionActivityNotHeard">não ouvida de você</string>
     <string name="knowledgeDirectionActivityNowHeard">agora ouvida de você</string>

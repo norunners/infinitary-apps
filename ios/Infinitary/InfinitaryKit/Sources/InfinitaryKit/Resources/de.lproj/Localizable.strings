@@ -2284,6 +2284,8 @@
 "keptReviewUnnamed" = "Wartet auf Review: %1$@ hält das Zusammenführen für eine erforderliche Genehmigung zurück. Dein Zusammenführen bleibt vorgemerkt und läuft nach der Genehmigung.";
 "keptSignIn" = "Noch kein Zusammenführen möglich: Die App braucht ihre Anmeldung bei %1$@. Dein Zusammenführen bleibt vorgemerkt und läuft, sobald du dich erneut anmeldest.";
 "keptUnclear" = "Noch kein Zusammenführen möglich: %1$@ hat keine eindeutige Antwort gegeben. Dein Zusammenführen bleibt vorgemerkt, und die App versucht es gleich noch einmal.";
+"kiroHomeOnly" = "Kiro-Aufgaben können nur auf dem Heimcomputer laufen.";
+"kiroRequestFailed" = "Kiro konnte die Anfrage nicht abschließen.";
 "kiroSignInChoose" = "Wähle, wie sich dieses Kiro-Konto anmeldet.";
 "kiroSignInCode" = "Gib diesen Code auf der Seite ein, die sich öffnet, und komm dann hierher zurück.";
 "kiroSignInHow" = "Wie meldet sich dieses Kiro-Konto an?";
@@ -2292,6 +2294,8 @@
 "kiroSignInStartUrl" = "Gib die Start-URL deines IAM Identity Center ein.";
 "kiroSignInStartUrlInvalid" = "Gib eine Start-URL ein, die mit https:// beginnt.";
 "kiroSignInUnfinished" = "Kiro hat die Anmeldung nicht abgeschlossen. Versuch es noch einmal.";
+"kiroToolRestrictions" = "Kiro kann die Werkzeugbeschränkungen für diese Aufgabe nicht durchsetzen.";
+"kiroUsageLimit" = "Dieses Kiro-Konto hat sein Nutzungslimit erreicht.";
 "knowledgeDirectionActivityNoLongerHeard" = "nicht mehr von dir gehört";
 "knowledgeDirectionActivityNotHeard" = "nicht von dir gehört";
 "knowledgeDirectionActivityNowHeard" = "jetzt von dir gehört";

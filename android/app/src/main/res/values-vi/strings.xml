@@ -2545,6 +2545,8 @@
     <string name="keptReviewUnnamed">Đang chờ rà soát: %1$s đang giữ lệnh gộp để chờ phê duyệt bắt buộc. Lệnh gộp của bạn được giữ lại và sẽ chạy ngay khi được phê duyệt.</string>
     <string name="keptSignIn">Chưa thể gộp: cần đăng nhập %1$s của ứng dụng. Lệnh gộp của bạn được giữ lại và sẽ chạy ngay khi bạn đăng nhập lại.</string>
     <string name="keptUnclear">Chưa thể gộp: %1$s không đưa ra phản hồi rõ ràng. Lệnh gộp của bạn được giữ lại và ứng dụng sẽ thử lại trong giây lát.</string>
+    <string name="kiroHomeOnly">Tác vụ Kiro chỉ có thể chạy trên máy tính chính.</string>
+    <string name="kiroRequestFailed">Kiro không thể hoàn tất yêu cầu.</string>
     <string name="kiroSignInChoose">Chọn cách tài khoản Kiro này đăng nhập.</string>
     <string name="kiroSignInCode">Nhập mã này trên trang vừa mở, rồi quay lại đây.</string>
     <string name="kiroSignInHow">Tài khoản Kiro này đăng nhập bằng cách nào?</string>
@@ -2553,6 +2555,8 @@
     <string name="kiroSignInStartUrl">Nhập URL bắt đầu của IAM Identity Center của bạn.</string>
     <string name="kiroSignInStartUrlInvalid">Nhập một URL bắt đầu bằng https://.</string>
     <string name="kiroSignInUnfinished">Kiro chưa đăng nhập xong. Hãy thử lại.</string>
+    <string name="kiroToolRestrictions">Kiro không thể áp dụng các giới hạn công cụ cho tác vụ này.</string>
+    <string name="kiroUsageLimit">Tài khoản Kiro này đã đạt giới hạn sử dụng.</string>
     <string name="knowledgeDirectionActivityNoLongerHeard">không còn là nghe từ bạn</string>
     <string name="knowledgeDirectionActivityNotHeard">không phải nghe từ bạn</string>
     <string name="knowledgeDirectionActivityNowHeard">nay là nghe từ bạn</string>

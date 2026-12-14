@@ -2545,6 +2545,8 @@
     <string name="keptReviewUnnamed">正在等待審查：%1$s 因為必要的核准而擋下合併。你的合併會保留，核准後就會執行。</string>
     <string name="keptSignIn">還不能合併：Infinitary 需要 %1$s 的登入。你的合併會保留，等你重新登入後就會執行。</string>
     <string name="keptUnclear">還不能合併：%1$s 沒有給出明確的回應。你的合併會保留，Infinitary 稍後會再試一次。</string>
+    <string name="kiroHomeOnly">Kiro 工作只能在主電腦上執行。</string>
+    <string name="kiroRequestFailed">Kiro 無法完成請求。</string>
     <string name="kiroSignInChoose">請選擇這個 Kiro 帳號的登入方式。</string>
     <string name="kiroSignInCode">在開啟的頁面上輸入這個代碼，然後回到這裡。</string>
     <string name="kiroSignInHow">這個 Kiro 帳號用什麼方式登入？</string>
@@ -2553,6 +2555,8 @@
     <string name="kiroSignInStartUrl">輸入你的 IAM Identity Center 起始 URL。</string>
     <string name="kiroSignInStartUrlInvalid">請輸入以 https:// 開頭的起始 URL。</string>
     <string name="kiroSignInUnfinished">Kiro 沒有完成登入。請再試一次。</string>
+    <string name="kiroToolRestrictions">Kiro 無法套用此工作的工具限制。</string>
+    <string name="kiroUsageLimit">此 Kiro 帳號已達使用量上限。</string>
     <string name="knowledgeDirectionActivityNoLongerHeard">不再是聽你說過的</string>
     <string name="knowledgeDirectionActivityNotHeard">沒有聽你說過</string>
     <string name="knowledgeDirectionActivityNowHeard">現在是聽你說過的</string>

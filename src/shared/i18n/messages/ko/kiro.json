@@ -1,4 +1,6 @@
 {
+  "kiroHomeOnly": "Kiro 작업은 홈 컴퓨터에서만 실행할 수 있습니다.",
+  "kiroRequestFailed": "Kiro가 요청을 완료하지 못했습니다.",
   "kiroSignInChoose": "이 Kiro 계정의 로그인 방법을 고르세요.",
   "kiroSignInCode": "열리는 페이지에 이 코드를 입력한 다음 여기로 돌아오세요.",
   "kiroSignInHow": "이 Kiro 계정은 어떻게 로그인하나요?",
@@ -6,5 +8,7 @@
   "kiroSignInRegionInvalid": "us-east-1 같은 AWS 리전을 입력하세요.",
   "kiroSignInStartUrl": "IAM Identity Center 시작 URL을 입력하세요.",
   "kiroSignInStartUrlInvalid": "https://로 시작하는 시작 URL을 입력하세요.",
-  "kiroSignInUnfinished": "Kiro 로그인이 끝나지 않았습니다. 다시 시도하세요."
+  "kiroSignInUnfinished": "Kiro 로그인이 끝나지 않았습니다. 다시 시도하세요.",
+  "kiroToolRestrictions": "Kiro는 이 작업의 도구 제한을 적용할 수 없습니다.",
+  "kiroUsageLimit": "이 Kiro 계정의 사용 한도에 도달했습니다."
 }

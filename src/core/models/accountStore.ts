@@ -7,7 +7,7 @@ import {
   antigravityAvailableModels,
 } from "../antigravity/antigravityModels";
 import { claudeAvailableModels } from "../claude/claudeModels";
-import type { KiroAccountBackend } from "../kiro/kiroAccountBackend";
+import { KIRO_PROVIDER_ID, KiroAccountBackend } from "../kiro/kiroAccountBackend";
 import type { AppPaths } from "../paths";
 import { AccountVault, type AccountVaultOptions } from "../pi/accountVault";
 import { PI_CATALOG_WINDOW_MS } from "../pi/modelRuntime";
@@ -94,7 +94,7 @@ export type AccountStore = {
    * while the app stays open reaches its lists, with no restart. It asks
    * pi.dev again for every Pi account, then reads again each account's own
    * list that narrows Pi's catalog (Codex, Grok). With `clientLists`, as on
-   * this Mac, it reads each Claude account's client list too; a computer
+   * this Mac, it reads each Claude and Kiro account's client list too; a computer
    * that runs work keeps those on its own schedule. Resolves once all have
    * settled; never rejects.
    */
@@ -143,9 +143,7 @@ export function createAccountStore(
   let served: ServedModels | undefined;
   // Held here too, so one account's catalog can be asked for alone.
   const pi = vaultOptions.pi ?? new PiAccountBackend();
-  const kiro = vaultOptions.backends?.find((backend) => backend.id === "kiro") as
-    | KiroAccountBackend
-    | undefined;
+  const kiro = vaultOptions.backends?.find((backend) => backend instanceof KiroAccountBackend);
   const vault = AccountVault.create(paths, {
     ...vaultOptions,
     pi,
@@ -159,7 +157,7 @@ export function createAccountStore(
         }));
       if (providerId === CLAUDE_PROVIDER_ID) return claudeAvailableModels();
       if (providerId === ANTIGRAVITY_PROVIDER_ID) return antigravityAvailableModels();
-      if (providerId === "kiro" && kiro)
+      if (providerId === KIRO_PROVIDER_ID && kiro)
         return kiro.models(accountId).map((model) => ({ provider: providerId, ...model }));
       return [];
     },
@@ -191,6 +189,15 @@ export function createAccountStore(
         ...claudeList,
       }),
       ...(antigravityOffers ? { [ANTIGRAVITY_PROVIDER_ID]: antigravityOffers.reader() } : {}),
+      ...(kiro
+        ? {
+            [KIRO_PROVIDER_ID]: async (account: CatalogAccount) => {
+              const binding = vault.binding(account.accountId);
+              if (binding.via !== "kiro-root") return { status: "skipped" as const };
+              return kiro.readModels({ ...account, dir: binding.rootDir });
+            },
+          }
+        : {}),
       "openai-codex": codexListReader({
         resolveAuth,
         http,
@@ -238,7 +245,10 @@ export function createAccountStore(
     for (const account of enabled) if (isPi(account.providerId)) piTried.set(account.id, now());
     const clients = passOptions?.clientLists
       ? enabled
-          .filter((account) => account.providerId === CLAUDE_PROVIDER_ID)
+          .filter(
+            ({ providerId }) =>
+              providerId === CLAUDE_PROVIDER_ID || providerId === KIRO_PROVIDER_ID,
+          )
           .map((account) => ownLists.refresh(account.id))
       : [];
     await Promise.all([

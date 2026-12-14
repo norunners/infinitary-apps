@@ -2631,6 +2631,8 @@
     <string name="keptReviewUnnamed">Wartet auf Review: %1$s hält das Zusammenführen für eine erforderliche Genehmigung zurück. Dein Zusammenführen bleibt vorgemerkt und läuft nach der Genehmigung.</string>
     <string name="keptSignIn">Noch kein Zusammenführen möglich: Die App braucht ihre Anmeldung bei %1$s. Dein Zusammenführen bleibt vorgemerkt und läuft, sobald du dich erneut anmeldest.</string>
     <string name="keptUnclear">Noch kein Zusammenführen möglich: %1$s hat keine eindeutige Antwort gegeben. Dein Zusammenführen bleibt vorgemerkt, und die App versucht es gleich noch einmal.</string>
+    <string name="kiroHomeOnly">Kiro-Aufgaben können nur auf dem Heimcomputer laufen.</string>
+    <string name="kiroRequestFailed">Kiro konnte die Anfrage nicht abschließen.</string>
     <string name="kiroSignInChoose">Wähle, wie sich dieses Kiro-Konto anmeldet.</string>
     <string name="kiroSignInCode">Gib diesen Code auf der Seite ein, die sich öffnet, und komm dann hierher zurück.</string>
     <string name="kiroSignInHow">Wie meldet sich dieses Kiro-Konto an?</string>
@@ -2639,6 +2641,8 @@
     <string name="kiroSignInStartUrl">Gib die Start-URL deines IAM Identity Center ein.</string>
     <string name="kiroSignInStartUrlInvalid">Gib eine Start-URL ein, die mit https:// beginnt.</string>
     <string name="kiroSignInUnfinished">Kiro hat die Anmeldung nicht abgeschlossen. Versuch es noch einmal.</string>
+    <string name="kiroToolRestrictions">Kiro kann die Werkzeugbeschränkungen für diese Aufgabe nicht durchsetzen.</string>
+    <string name="kiroUsageLimit">Dieses Kiro-Konto hat sein Nutzungslimit erreicht.</string>
     <string name="knowledgeDirectionActivityNoLongerHeard">nicht mehr von dir gehört</string>
     <string name="knowledgeDirectionActivityNotHeard">nicht von dir gehört</string>
     <string name="knowledgeDirectionActivityNowHeard">jetzt von dir gehört</string>

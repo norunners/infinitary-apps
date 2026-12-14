@@ -2975,6 +2975,8 @@
     <string name="keptReviewUnnamed">بانتظار المراجعة: يوقف %1$s الدمج لموافقة مطلوبة. قرار الدمج محفوظ، ويُنفَّذ بعد الموافقة.</string>
     <string name="keptSignIn">تعذّر الدمج حاليًا: يلزم تسجيل دخول التطبيق إلى %1$s. قرار الدمج محفوظ، ويُنفَّذ بعد أن تسجّل الدخول مجددًا.</string>
     <string name="keptUnclear">تعذّر الدمج حاليًا: لم يُعطِ %1$s إجابة واضحة. قرار الدمج محفوظ، وسيحاول التطبيق مجددًا بعد قليل.</string>
+    <string name="kiroHomeOnly">لا يمكن تشغيل مهام Kiro إلا على الكمبيوتر الرئيسي.</string>
+    <string name="kiroRequestFailed">تعذّر على Kiro إكمال الطلب.</string>
     <string name="kiroSignInChoose">اختر طريقة تسجيل دخول حساب Kiro هذا.</string>
     <string name="kiroSignInCode">أدخل هذا الرمز في الصفحة التي تُفتح، ثم عُد إلى هنا.</string>
     <string name="kiroSignInHow">كيف يسجّل حساب Kiro هذا الدخول؟</string>
@@ -2983,6 +2985,8 @@
     <string name="kiroSignInStartUrl">أدخل عنوان URL للبدء الخاص بـ IAM Identity Center.</string>
     <string name="kiroSignInStartUrlInvalid">أدخل عنوان URL للبدء يبدأ بـ https://.</string>
     <string name="kiroSignInUnfinished">لم يُكمل Kiro تسجيل الدخول. حاول مرة أخرى.</string>
+    <string name="kiroToolRestrictions">لا يستطيع Kiro فرض قيود الأدوات لهذه المهمة.</string>
+    <string name="kiroUsageLimit">بلغ حساب Kiro هذا حدّ الاستخدام.</string>
     <string name="knowledgeDirectionActivityNoLongerHeard">لم تعد مسموعة منك</string>
     <string name="knowledgeDirectionActivityNotHeard">لم تُسمع منك</string>
     <string name="knowledgeDirectionActivityNowHeard">أصبحت مسموعة منك الآن</string>

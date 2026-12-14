@@ -19399,7 +19399,7 @@ ${events}` : prompt;
       // i18n-exempt: a product's own name
       tier: "subscription",
       backend: "kiro",
-      roles: ["firstmate", "crewmate"],
+      roles: ["crewmate"],
       accountMode: "spread",
       crewSearch: null
     },

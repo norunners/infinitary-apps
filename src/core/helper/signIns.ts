@@ -63,6 +63,7 @@ const CLAUDE_LOGIN_ROWS = contractChange("claude-login-on-account-rows");
 const ACCOUNT_USE_ON = contractChange("account-use-on");
 /** The home reads a move onto one Antigravity account (`antigravity-moved-on-sign-ins.md`). */
 const ANTIGRAVITY_MOVED = contractChange("antigravity-moved-on-sign-ins");
+const KIRO_ACCOUNTS = contractChange("kiro-accounts");
 /** The home reads the models held on an account's credits (`model-holds-on-rows.md`). */
 const MODEL_HOLD_ROWS = contractChange("model-holds-on-rows");
 
@@ -83,6 +84,7 @@ export function rowsForHome(
   const holds = listsChange(homeChanges, MODEL_HOLD_ROWS);
   const antigravity = listsChange(homeChanges, ANTIGRAVITY_ON_COMPUTERS);
   return views
+    .filter((view) => view.providerId !== "kiro" || listsChange(homeChanges, KIRO_ACCOUNTS))
     .filter((view) => antigravity || view.providerId !== ANTIGRAVITY_PROVIDER_ID)
     .map(({ claudeLogin, planSide: _never, useOn, modelHolds, ...view }) => ({
       ...view,
@@ -129,8 +131,10 @@ export class SignInHost {
     const { accounts, forges } = this.options;
     const changes = this.options.homeChanges?.();
     const showsAntigravity = listsChange(changes, ANTIGRAVITY_ON_COMPUTERS);
+    const showsKiro = listsChange(changes, KIRO_ACCOUNTS);
     const canRead = (providerId: string) =>
-      showsAntigravity || providerId !== ANTIGRAVITY_PROVIDER_ID;
+      (showsKiro || providerId !== "kiro") &&
+      (showsAntigravity || providerId !== ANTIGRAVITY_PROVIDER_ID);
     return signInsReport({
       ...accounts,
       forges: forges.view,
@@ -138,11 +142,19 @@ export class SignInHost {
       providers: () => accounts.providers().filter((provider) => canRead(provider.id)),
       allowance: () => {
         const quota = accounts.allowance();
-        return quota && !showsAntigravity
-          ? { ...quota, providers: quota.providers.filter((row) => row.provider !== "antigravity") }
+        return quota && (!showsAntigravity || !showsKiro)
+          ? {
+              ...quota,
+              providers: quota.providers.filter(
+                (row) =>
+                  (showsAntigravity || row.provider !== "antigravity") &&
+                  (showsKiro || row.provider !== "kiro"),
+              ),
+            }
           : quota;
       },
-      servedProvider: canRead,
+      // The helper keeps Kiro sign-ins but cannot run a Kiro session.
+      servedProvider: (id) => id !== "kiro" && canRead(id),
       // An older home is sent none: it has no card to raise.
       antigravityMoved: listsChange(changes, ANTIGRAVITY_MOVED)
         ? accounts.antigravityMoved

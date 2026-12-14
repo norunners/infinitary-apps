@@ -2717,6 +2717,8 @@
     <string name="keptReviewUnnamed">En attente de revue : %1$s retient la fusion pour une approbation requise. Votre fusion est conservée et s’exécutera une fois approuvée.</string>
     <string name="keptSignIn">Fusion impossible pour l’instant : la connexion %1$s de l’app est nécessaire. Votre fusion est conservée et s’exécutera dès que vous vous reconnecterez.</string>
     <string name="keptUnclear">Fusion impossible pour l’instant : %1$s n’a pas donné de réponse claire. Votre fusion est conservée et l’app réessaie sous peu.</string>
+    <string name="kiroHomeOnly">Les tâches Kiro ne peuvent s’exécuter que sur l’ordinateur principal.</string>
+    <string name="kiroRequestFailed">Kiro n’a pas pu traiter la demande.</string>
     <string name="kiroSignInChoose">Choisissez comment ce compte Kiro se connecte.</string>
     <string name="kiroSignInCode">Saisissez ce code sur la page qui s’ouvre, puis revenez ici.</string>
     <string name="kiroSignInHow">Comment ce compte Kiro se connecte-t-il ?</string>
@@ -2725,6 +2727,8 @@
     <string name="kiroSignInStartUrl">Saisissez l’URL de démarrage de votre IAM Identity Center.</string>
     <string name="kiroSignInStartUrlInvalid">Saisissez une URL de démarrage qui commence par https://.</string>
     <string name="kiroSignInUnfinished">Kiro n’a pas fini de se connecter. Réessayez.</string>
+    <string name="kiroToolRestrictions">Kiro ne peut pas appliquer les restrictions sur les outils pour cette tâche.</string>
+    <string name="kiroUsageLimit">Ce compte Kiro a atteint sa limite d’utilisation.</string>
     <string name="knowledgeDirectionActivityNoLongerHeard">n’est plus entendue de vous</string>
     <string name="knowledgeDirectionActivityNotHeard">pas entendue de vous</string>
     <string name="knowledgeDirectionActivityNowHeard">maintenant entendue de vous</string>

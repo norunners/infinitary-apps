@@ -53,6 +53,23 @@ describe("SessionBinder", () => {
     expect(built).toEqual([]);
   });
 
+  it("binds only the selected Kiro root and never substitutes the base runtime", async () => {
+    const runtimeFor = vi.fn();
+    const binder = new SessionBinder({
+      baseRuntime,
+      runtimeFor,
+      kiroRootFor: (id) => (id === "work" ? "/accounts/work" : undefined),
+    });
+    await expect(binder.bind("work", "kiro")).resolves.toEqual({
+      backend: "kiro",
+      accountId: "work",
+      rootDir: "/accounts/work",
+    });
+    await expect(binder.bind("missing", "kiro")).rejects.toThrow("No Kiro root");
+    await expect(binder.bind(undefined, "kiro")).rejects.toThrow("signed-in account");
+    expect(runtimeFor).not.toHaveBeenCalled();
+  });
+
   it("needs no base runtime for a Claude-only binding", async () => {
     const runtimeFor = vi.fn(async () => {
       throw new Error("Pi is not configured");

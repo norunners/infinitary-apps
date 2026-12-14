@@ -2284,6 +2284,8 @@
 "keptReviewUnnamed" = "Esperando revisión: %1$@ retiene la fusión por una aprobación obligatoria. Tu fusión queda pendiente y se hace cuando se apruebe.";
 "keptSignIn" = "Todavía no se puede fusionar: hace falta el inicio de sesión de la app en %1$@. Tu fusión queda pendiente y se hace cuando vuelvas a iniciar sesión.";
 "keptUnclear" = "Todavía no se puede fusionar: %1$@ no dio una respuesta clara. Tu fusión queda pendiente y la app lo vuelve a intentar en breve.";
+"kiroHomeOnly" = "Las tareas de Kiro solo pueden ejecutarse en el ordenador principal.";
+"kiroRequestFailed" = "Kiro no pudo completar la solicitud.";
 "kiroSignInChoose" = "Elige cómo inicia sesión esta cuenta de Kiro.";
 "kiroSignInCode" = "Escribe este código en la página que se abre y luego vuelve aquí.";
 "kiroSignInHow" = "¿Cómo inicia sesión esta cuenta de Kiro?";
@@ -2292,6 +2294,8 @@
 "kiroSignInStartUrl" = "Escribe la URL de inicio de tu IAM Identity Center.";
 "kiroSignInStartUrlInvalid" = "Escribe una URL de inicio que empiece por https://.";
 "kiroSignInUnfinished" = "Kiro no terminó de iniciar sesión. Inténtalo de nuevo.";
+"kiroToolRestrictions" = "Kiro no puede aplicar las restricciones de herramientas de esta tarea.";
+"kiroUsageLimit" = "Esta cuenta de Kiro ha alcanzado su límite de uso.";
 "knowledgeDirectionActivityNoLongerHeard" = "ya no consta que lo dijeras tú";
 "knowledgeDirectionActivityNotHeard" = "no consta que lo dijeras tú";
 "knowledgeDirectionActivityNowHeard" = "ahora consta que lo dijiste tú";

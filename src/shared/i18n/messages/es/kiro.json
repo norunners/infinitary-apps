@@ -1,4 +1,6 @@
 {
+  "kiroHomeOnly": "Las tareas de Kiro solo pueden ejecutarse en el ordenador principal.",
+  "kiroRequestFailed": "Kiro no pudo completar la solicitud.",
   "kiroSignInChoose": "Elige cómo inicia sesión esta cuenta de Kiro.",
   "kiroSignInCode": "Escribe este código en la página que se abre y luego vuelve aquí.",
   "kiroSignInHow": "¿Cómo inicia sesión esta cuenta de Kiro?",
@@ -6,5 +8,7 @@
   "kiroSignInRegionInvalid": "Escribe una región de AWS, como us-east-1.",
   "kiroSignInStartUrl": "Escribe la URL de inicio de tu IAM Identity Center.",
   "kiroSignInStartUrlInvalid": "Escribe una URL de inicio que empiece por https://.",
-  "kiroSignInUnfinished": "Kiro no terminó de iniciar sesión. Inténtalo de nuevo."
+  "kiroSignInUnfinished": "Kiro no terminó de iniciar sesión. Inténtalo de nuevo.",
+  "kiroToolRestrictions": "Kiro no puede aplicar las restricciones de herramientas de esta tarea.",
+  "kiroUsageLimit": "Esta cuenta de Kiro ha alcanzado su límite de uso."
 }

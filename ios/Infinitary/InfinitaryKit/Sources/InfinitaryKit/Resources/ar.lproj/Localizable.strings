@@ -2284,6 +2284,8 @@
 "keptReviewUnnamed" = "بانتظار المراجعة: يوقف %1$@ الدمج لموافقة مطلوبة. قرار الدمج محفوظ، ويُنفَّذ بعد الموافقة.";
 "keptSignIn" = "تعذّر الدمج حاليًا: يلزم تسجيل دخول التطبيق إلى %1$@. قرار الدمج محفوظ، ويُنفَّذ بعد أن تسجّل الدخول مجددًا.";
 "keptUnclear" = "تعذّر الدمج حاليًا: لم يُعطِ %1$@ إجابة واضحة. قرار الدمج محفوظ، وسيحاول التطبيق مجددًا بعد قليل.";
+"kiroHomeOnly" = "لا يمكن تشغيل مهام Kiro إلا على الكمبيوتر الرئيسي.";
+"kiroRequestFailed" = "تعذّر على Kiro إكمال الطلب.";
 "kiroSignInChoose" = "اختر طريقة تسجيل دخول حساب Kiro هذا.";
 "kiroSignInCode" = "أدخل هذا الرمز في الصفحة التي تُفتح، ثم عُد إلى هنا.";
 "kiroSignInHow" = "كيف يسجّل حساب Kiro هذا الدخول؟";
@@ -2292,6 +2294,8 @@
 "kiroSignInStartUrl" = "أدخل عنوان URL للبدء الخاص بـ IAM Identity Center.";
 "kiroSignInStartUrlInvalid" = "أدخل عنوان URL للبدء يبدأ بـ https://.";
 "kiroSignInUnfinished" = "لم يُكمل Kiro تسجيل الدخول. حاول مرة أخرى.";
+"kiroToolRestrictions" = "لا يستطيع Kiro فرض قيود الأدوات لهذه المهمة.";
+"kiroUsageLimit" = "بلغ حساب Kiro هذا حدّ الاستخدام.";
 "knowledgeDirectionActivityNoLongerHeard" = "لم تعد مسموعة منك";
 "knowledgeDirectionActivityNotHeard" = "لم تُسمع منك";
 "knowledgeDirectionActivityNowHeard" = "أصبحت مسموعة منك الآن";

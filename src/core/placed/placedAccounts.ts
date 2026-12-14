@@ -131,6 +131,12 @@ export class PlacedAccounts
       passing,
     ),
   ): ComputerPool {
+    // A sign-in without a remote session factory must not enter even the catalog fallback.
+    if (said?.accounts.some((account) => account.providerId === "kiro"))
+      said = {
+        ...said,
+        accounts: said.accounts.filter((account) => account.providerId !== "kiro"),
+      };
     const who = this.options.placeOf(machine).who;
     const models = this.options.catalogModels?.() ?? [];
     const now = this.options.now();

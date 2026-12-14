@@ -2631,6 +2631,8 @@
     <string name="keptReviewUnnamed">Waiting for review: %1$s holds the merge for a required approval. Your merge is kept and runs once it is approved.</string>
     <string name="keptSignIn">Cannot merge yet: the app\'s %1$s sign-in is needed. Your merge is kept and runs once you sign in again.</string>
     <string name="keptUnclear">Cannot merge yet: %1$s did not give a clear answer. Your merge is kept and the app tries again shortly.</string>
+    <string name="kiroHomeOnly">Kiro tasks can run only on the home computer.</string>
+    <string name="kiroRequestFailed">Kiro could not complete the request.</string>
     <string name="kiroSignInChoose">Choose how this Kiro account signs in.</string>
     <string name="kiroSignInCode">Enter this code on the page that opens, then come back here.</string>
     <string name="kiroSignInHow">How does this Kiro account sign in?</string>
@@ -2639,6 +2641,8 @@
     <string name="kiroSignInStartUrl">Enter your IAM Identity Center start URL.</string>
     <string name="kiroSignInStartUrlInvalid">Enter a start URL that begins with https://.</string>
     <string name="kiroSignInUnfinished">Kiro did not finish signing in. Try again.</string>
+    <string name="kiroToolRestrictions">Kiro cannot enforce the tool restrictions for this task.</string>
+    <string name="kiroUsageLimit">This Kiro account has reached its usage limit.</string>
     <string name="knowledgeDirectionActivityNoLongerHeard">no longer heard from you</string>
     <string name="knowledgeDirectionActivityNotHeard">not heard from you</string>
     <string name="knowledgeDirectionActivityNowHeard">now heard from you</string>

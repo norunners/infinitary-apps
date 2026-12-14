@@ -2369,6 +2369,8 @@ keptReviewChangesUnnamed
 keptReviewUnnamed	place	
 keptSignIn	place	
 keptUnclear	place	
+kiroHomeOnly		
+kiroRequestFailed		
 kiroSignInChoose		
 kiroSignInCode		
 kiroSignInHow		
@@ -2377,6 +2379,8 @@ kiroSignInRegionInvalid
 kiroSignInStartUrl		
 kiroSignInStartUrlInvalid		
 kiroSignInUnfinished		
+kiroToolRestrictions		
+kiroUsageLimit		
 knowledgeDirectionActivityNoLongerHeard		
 knowledgeDirectionActivityNotHeard		
 knowledgeDirectionActivityNowHeard		

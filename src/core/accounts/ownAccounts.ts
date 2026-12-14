@@ -688,7 +688,7 @@ function customReaderOf(vault: AccountVault, accountId: string): string | undefi
  * The data folder kiro-cli keeps a Kiro account's sign-in in, as its backend
  * binds it, or nothing for another provider. A location, never a credential.
  */
-function kiroRootOf(vault: AccountVault, accountId: string): string | undefined {
+export function kiroRootOf(vault: AccountVault, accountId: string): string | undefined {
   if (vault.get(accountId)?.providerId !== KIRO_PROVIDER_ID) return undefined;
   const binding = vault.binding(accountId);
   return binding.via === "kiro-root" ? binding.rootDir : undefined;

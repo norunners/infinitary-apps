@@ -2717,6 +2717,8 @@
     <string name="keptReviewUnnamed">Esperando revisión: %1$s retiene la fusión por una aprobación obligatoria. Tu fusión queda pendiente y se hace cuando se apruebe.</string>
     <string name="keptSignIn">Todavía no se puede fusionar: hace falta el inicio de sesión de la app en %1$s. Tu fusión queda pendiente y se hace cuando vuelvas a iniciar sesión.</string>
     <string name="keptUnclear">Todavía no se puede fusionar: %1$s no dio una respuesta clara. Tu fusión queda pendiente y la app lo vuelve a intentar en breve.</string>
+    <string name="kiroHomeOnly">Las tareas de Kiro solo pueden ejecutarse en el ordenador principal.</string>
+    <string name="kiroRequestFailed">Kiro no pudo completar la solicitud.</string>
     <string name="kiroSignInChoose">Elige cómo inicia sesión esta cuenta de Kiro.</string>
     <string name="kiroSignInCode">Escribe este código en la página que se abre y luego vuelve aquí.</string>
     <string name="kiroSignInHow">¿Cómo inicia sesión esta cuenta de Kiro?</string>
@@ -2725,6 +2727,8 @@
     <string name="kiroSignInStartUrl">Escribe la URL de inicio de tu IAM Identity Center.</string>
     <string name="kiroSignInStartUrlInvalid">Escribe una URL de inicio que empiece por https://.</string>
     <string name="kiroSignInUnfinished">Kiro no terminó de iniciar sesión. Inténtalo de nuevo.</string>
+    <string name="kiroToolRestrictions">Kiro no puede aplicar las restricciones de herramientas de esta tarea.</string>
+    <string name="kiroUsageLimit">Esta cuenta de Kiro ha alcanzado su límite de uso.</string>
     <string name="knowledgeDirectionActivityNoLongerHeard">ya no consta que lo dijeras tú</string>
     <string name="knowledgeDirectionActivityNotHeard">no consta que lo dijeras tú</string>
     <string name="knowledgeDirectionActivityNowHeard">ahora consta que lo dijiste tú</string>

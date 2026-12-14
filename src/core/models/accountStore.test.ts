@@ -9,6 +9,7 @@ import { type AccountBackend, statusFromHealth } from "../accounts/accountBacken
 import { CLAUDE_HAIKU_CATALOG_VERSION, type ClaudeModelRow } from "../claude/claudeModelCatalog";
 import { CLAUDE_MODELS } from "../claude/claudeModels";
 import { acquireSessionLease, resetStoreLeasesForTest } from "../claude/claudeStoreLease";
+import { KiroAccountBackend, type KiroCommand } from "../kiro/kiroAccountBackend";
 import { catalogRefreshesSettled, standInCatalog } from "../pi/modelRuntime";
 import { PiAccountBackend } from "../pi/piAccountBackend";
 import type { QuotaHttp } from "../quota/http";
@@ -40,6 +41,53 @@ const claudeCredential: AccountBackend = {
 };
 
 const bridge = { prompt: async () => "answer", notify: () => {}, openExternal: async () => {} };
+
+it("reads a restored Kiro account's models in its own folder without another sign-in", async () => {
+  const dir = scratchDir("infinitary-kiro-store-");
+  const reads: string[] = [];
+  let model = "before";
+  const run: KiroCommand = async (args, root) => {
+    if (args[0] === "whoami") return '{"accountType":"BuilderId"}';
+    if (args[0] === "chat") {
+      reads.push(root);
+      if (!model) return '{"models":[]}';
+      return JSON.stringify({ models: [{ model_id: model, model_name: "Kiro model" }] });
+    }
+    return "";
+  };
+  const openStore = () =>
+    createAccountStore(
+      { accountsDir: join(dir, "accounts") },
+      {
+        backends: [new KiroAccountBackend({ run })],
+        packaged: false,
+        claudeConfigDir: () => join(dir, "claude-config"),
+        rail: { protectedIds: () => [] },
+      },
+    );
+  const first = openStore();
+  const account = await first.vault.add("kiro", "oauth", { ...bridge, prompt: async () => "free" });
+  const binding = first.vault.binding(account.id);
+  if (binding.via !== "kiro-root") throw new Error("Expected a Kiro account folder.");
+
+  model = "after";
+  const restored = openStore();
+  await restored.vault.warm();
+  expect(reads).toEqual([binding.rootDir]);
+  await restored.served.refreshAll();
+  expect(restored.vault.availableModelsByAccount()).toMatchObject([
+    { accountId: account.id, models: [{ provider: "kiro", id: "after", name: "Kiro model" }] },
+  ]);
+  expect(reads).toEqual([binding.rootDir, binding.rootDir]);
+
+  model = "new";
+  await restored.refreshCatalogs({ clientLists: true });
+  expect(restored.vault.availableModels()).toMatchObject([{ provider: "kiro", id: "new" }]);
+
+  model = "";
+  expect(await restored.checkAccount(account.id)).toBe("failed");
+  expect(restored.vault.availableModels()).toMatchObject([{ provider: "kiro", id: "new" }]);
+});
 
 const CLIENT_ROWS: ClaudeModelRow[] = [
   { value: "default", resolvedModel: "claude-opus-5-5", displayName: "Default (recommended)" },

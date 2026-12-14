@@ -2545,6 +2545,8 @@
     <string name="keptReviewUnnamed">レビュー待ち：必須の承認のため、%1$s がマージを保留しています。マージの承認はそのまま残り、承認されたら実行されます。</string>
     <string name="keptSignIn">まだマージできません：アプリの %1$s サインインが必要です。マージの承認はそのまま残り、もう一度サインインすると実行されます。</string>
     <string name="keptUnclear">まだマージできません：%1$s から明確な応答がありませんでした。マージの承認はそのまま残り、アプリがまもなく再試行します。</string>
+    <string name="kiroHomeOnly">Kiro のタスクはホームコンピュータでのみ実行できます。</string>
+    <string name="kiroRequestFailed">Kiro はリクエストを完了できませんでした。</string>
     <string name="kiroSignInChoose">この Kiro アカウントのサインイン方法を選んでください。</string>
     <string name="kiroSignInCode">開いたページでこのコードを入力し、ここに戻ってきてください。</string>
     <string name="kiroSignInHow">この Kiro アカウントはどの方法でサインインしますか？</string>
@@ -2553,6 +2555,8 @@
     <string name="kiroSignInStartUrl">IAM Identity Center の開始 URL を入力してください。</string>
     <string name="kiroSignInStartUrlInvalid">https:// で始まる開始 URL を入力してください。</string>
     <string name="kiroSignInUnfinished">Kiro のサインインが完了しませんでした。もう一度お試しください。</string>
+    <string name="kiroToolRestrictions">Kiro はこのタスクのツール制限を適用できません。</string>
+    <string name="kiroUsageLimit">この Kiro アカウントは使用量の上限に達しました。</string>
     <string name="knowledgeDirectionActivityNoLongerHeard">あなたから聞いた状態ではなくなりました</string>
     <string name="knowledgeDirectionActivityNotHeard">あなたから聞いていません</string>
     <string name="knowledgeDirectionActivityNowHeard">あなたから聞いた状態になりました</string>

@@ -8,7 +8,7 @@ import type { ComputerSignIns } from "@shared/signIns";
 import { branchWorkGoesInto } from "@shared/workingBranch";
 import { startHomeAccountCards } from "./accounts/homeAccountCards";
 import { startHomeAccountUpkeep } from "./accounts/homeAccountUpkeep";
-import { createOwnAccounts } from "./accounts/ownAccounts";
+import { createOwnAccounts, kiroRootOf } from "./accounts/ownAccounts";
 import { initAttachmentsDir } from "./attachments";
 import { recoverAtBoot, tellFirstmateJobEnd } from "./bootRecovery";
 import { startHomeBrowsers } from "./browser/homeBrowsers";
@@ -637,6 +637,7 @@ export async function createServices(
    * (broker phase 4): exactly one store in reach.
    */
   const crewBinder = new SessionBinder({
+    kiroRootFor: (accountId) => kiroRootOf(vault, accountId),
     runtimeFor: (accountId) => vault.runtimeFor(accountId),
     baseRuntime: auth.modelRuntime,
   });

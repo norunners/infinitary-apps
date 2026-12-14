@@ -140,6 +140,7 @@ export type SessionResume =
  * session (`crewmateResume`, src/core/orchestrator/crewSession.ts).
  */
 export const ANTIGRAVITY_TOKEN = "antigravity:";
+export const KIRO_TOKEN = "kiro:";
 
 /**
  * The name a resume token's record takes in a task's sessions folder
@@ -148,6 +149,7 @@ export const ANTIGRAVITY_TOKEN = "antigravity:";
  * its own file's path and keeps it.
  */
 export function recordNameOf(token: string): string {
+  if (token.startsWith(KIRO_TOKEN)) return token.slice(KIRO_TOKEN.length);
   return token.startsWith(ANTIGRAVITY_TOKEN) ? token.slice(ANTIGRAVITY_TOKEN.length) : token;
 }
 

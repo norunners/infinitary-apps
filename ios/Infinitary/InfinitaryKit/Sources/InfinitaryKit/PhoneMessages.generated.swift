@@ -2375,6 +2375,8 @@ public enum PhoneMessages {
     public static func `keptReviewUnnamed`(`place`: String) -> String { PhoneWords.format("keptReviewUnnamed", [`place`]) }
     public static func `keptSignIn`(`place`: String) -> String { PhoneWords.format("keptSignIn", [`place`]) }
     public static func `keptUnclear`(`place`: String) -> String { PhoneWords.format("keptUnclear", [`place`]) }
+    public static func `kiroHomeOnly`() -> String { PhoneWords.format("kiroHomeOnly", []) }
+    public static func `kiroRequestFailed`() -> String { PhoneWords.format("kiroRequestFailed", []) }
     public static func `kiroSignInChoose`() -> String { PhoneWords.format("kiroSignInChoose", []) }
     public static func `kiroSignInCode`() -> String { PhoneWords.format("kiroSignInCode", []) }
     public static func `kiroSignInHow`() -> String { PhoneWords.format("kiroSignInHow", []) }
@@ -2383,6 +2385,8 @@ public enum PhoneMessages {
     public static func `kiroSignInStartUrl`() -> String { PhoneWords.format("kiroSignInStartUrl", []) }
     public static func `kiroSignInStartUrlInvalid`() -> String { PhoneWords.format("kiroSignInStartUrlInvalid", []) }
     public static func `kiroSignInUnfinished`() -> String { PhoneWords.format("kiroSignInUnfinished", []) }
+    public static func `kiroToolRestrictions`() -> String { PhoneWords.format("kiroToolRestrictions", []) }
+    public static func `kiroUsageLimit`() -> String { PhoneWords.format("kiroUsageLimit", []) }
     public static func `knowledgeDirectionActivityNoLongerHeard`() -> String { PhoneWords.format("knowledgeDirectionActivityNoLongerHeard", []) }
     public static func `knowledgeDirectionActivityNotHeard`() -> String { PhoneWords.format("knowledgeDirectionActivityNotHeard", []) }
     public static func `knowledgeDirectionActivityNowHeard`() -> String { PhoneWords.format("knowledgeDirectionActivityNowHeard", []) }
@@ -9919,6 +9923,8 @@ extension PhoneWords {
         "keptReviewUnnamed": ["place"],
         "keptSignIn": ["place"],
         "keptUnclear": ["place"],
+        "kiroHomeOnly": [],
+        "kiroRequestFailed": [],
         "kiroSignInChoose": [],
         "kiroSignInCode": [],
         "kiroSignInHow": [],
@@ -9927,6 +9933,8 @@ extension PhoneWords {
         "kiroSignInStartUrl": [],
         "kiroSignInStartUrlInvalid": [],
         "kiroSignInUnfinished": [],
+        "kiroToolRestrictions": [],
+        "kiroUsageLimit": [],
         "knowledgeDirectionActivityNoLongerHeard": [],
         "knowledgeDirectionActivityNotHeard": [],
         "knowledgeDirectionActivityNowHeard": [],

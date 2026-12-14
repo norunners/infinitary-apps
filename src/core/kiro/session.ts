@@ -1,3 +1,4 @@
+import * as m from "@shared/i18n/messages.generated";
 import {
   admits,
   LOCAL_MACHINE_ID,
@@ -25,6 +26,14 @@ export function createKiroSessionFactory(deps: KiroSessionDeps): SessionFactory 
       // i18n-exempt: developer-facing factory boundary error.
       if (!admits(KIRO_CONTROL_PROFILE, spec.needs))
         throw new Error("A Kiro session cannot steer the way this session needs.");
+      // The CLI controls its own built-ins and cannot enforce the app's read-only fence.
+      if (
+        spec.fenced ||
+        spec.noRepositorySkills ||
+        spec.hooks ||
+        (spec.approval && spec.approval().mode !== "full")
+      )
+        throw new Error(m.kiroToolRestrictions());
       return KiroSession.open(spec, deps);
     },
   };

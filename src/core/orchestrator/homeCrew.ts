@@ -336,6 +336,7 @@ export function startHomeCrew({
     bind: async (accountId, providerId) => {
       if (accountId)
         return crewBinder.bindAccount(accountId, providerId ?? vault.get(accountId)?.providerId);
+      if (providerId === "kiro") return crewBinder.bind(undefined, providerId);
       if (providerId && isCustomApiProvider(providerId))
         throw new Error(
           "This custom model needs its checked connection; it cannot use another account.",

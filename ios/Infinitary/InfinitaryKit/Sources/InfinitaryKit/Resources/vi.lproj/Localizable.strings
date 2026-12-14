@@ -2284,6 +2284,8 @@
 "keptReviewUnnamed" = "Đang chờ rà soát: %1$@ đang giữ lệnh gộp để chờ phê duyệt bắt buộc. Lệnh gộp của bạn được giữ lại và sẽ chạy ngay khi được phê duyệt.";
 "keptSignIn" = "Chưa thể gộp: cần đăng nhập %1$@ của ứng dụng. Lệnh gộp của bạn được giữ lại và sẽ chạy ngay khi bạn đăng nhập lại.";
 "keptUnclear" = "Chưa thể gộp: %1$@ không đưa ra phản hồi rõ ràng. Lệnh gộp của bạn được giữ lại và ứng dụng sẽ thử lại trong giây lát.";
+"kiroHomeOnly" = "Tác vụ Kiro chỉ có thể chạy trên máy tính chính.";
+"kiroRequestFailed" = "Kiro không thể hoàn tất yêu cầu.";
 "kiroSignInChoose" = "Chọn cách tài khoản Kiro này đăng nhập.";
 "kiroSignInCode" = "Nhập mã này trên trang vừa mở, rồi quay lại đây.";
 "kiroSignInHow" = "Tài khoản Kiro này đăng nhập bằng cách nào?";
@@ -2292,6 +2294,8 @@
 "kiroSignInStartUrl" = "Nhập URL bắt đầu của IAM Identity Center của bạn.";
 "kiroSignInStartUrlInvalid" = "Nhập một URL bắt đầu bằng https://.";
 "kiroSignInUnfinished" = "Kiro chưa đăng nhập xong. Hãy thử lại.";
+"kiroToolRestrictions" = "Kiro không thể áp dụng các giới hạn công cụ cho tác vụ này.";
+"kiroUsageLimit" = "Tài khoản Kiro này đã đạt giới hạn sử dụng.";
 "knowledgeDirectionActivityNoLongerHeard" = "không còn là nghe từ bạn";
 "knowledgeDirectionActivityNotHeard" = "không phải nghe từ bạn";
 "knowledgeDirectionActivityNowHeard" = "nay là nghe từ bạn";

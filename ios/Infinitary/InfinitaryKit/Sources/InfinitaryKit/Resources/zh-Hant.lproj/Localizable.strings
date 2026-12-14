@@ -2284,6 +2284,8 @@
 "keptReviewUnnamed" = "正在等待審查：%1$@ 因為必要的核准而擋下合併。你的合併會保留，核准後就會執行。";
 "keptSignIn" = "還不能合併：Infinitary 需要 %1$@ 的登入。你的合併會保留，等你重新登入後就會執行。";
 "keptUnclear" = "還不能合併：%1$@ 沒有給出明確的回應。你的合併會保留，Infinitary 稍後會再試一次。";
+"kiroHomeOnly" = "Kiro 工作只能在主電腦上執行。";
+"kiroRequestFailed" = "Kiro 無法完成請求。";
 "kiroSignInChoose" = "請選擇這個 Kiro 帳號的登入方式。";
 "kiroSignInCode" = "在開啟的頁面上輸入這個代碼，然後回到這裡。";
 "kiroSignInHow" = "這個 Kiro 帳號用什麼方式登入？";
@@ -2292,6 +2294,8 @@
 "kiroSignInStartUrl" = "輸入你的 IAM Identity Center 起始 URL。";
 "kiroSignInStartUrlInvalid" = "請輸入以 https:// 開頭的起始 URL。";
 "kiroSignInUnfinished" = "Kiro 沒有完成登入。請再試一次。";
+"kiroToolRestrictions" = "Kiro 無法套用此工作的工具限制。";
+"kiroUsageLimit" = "此 Kiro 帳號已達使用量上限。";
 "knowledgeDirectionActivityNoLongerHeard" = "不再是聽你說過的";
 "knowledgeDirectionActivityNotHeard" = "沒有聽你說過";
 "knowledgeDirectionActivityNowHeard" = "現在是聽你說過的";

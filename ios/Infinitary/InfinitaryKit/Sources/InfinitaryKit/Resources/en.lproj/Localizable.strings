@@ -2284,6 +2284,8 @@
 "keptReviewUnnamed" = "Waiting for review: %1$@ holds the merge for a required approval. Your merge is kept and runs once it is approved.";
 "keptSignIn" = "Cannot merge yet: the app's %1$@ sign-in is needed. Your merge is kept and runs once you sign in again.";
 "keptUnclear" = "Cannot merge yet: %1$@ did not give a clear answer. Your merge is kept and the app tries again shortly.";
+"kiroHomeOnly" = "Kiro tasks can run only on the home computer.";
+"kiroRequestFailed" = "Kiro could not complete the request.";
 "kiroSignInChoose" = "Choose how this Kiro account signs in.";
 "kiroSignInCode" = "Enter this code on the page that opens, then come back here.";
 "kiroSignInHow" = "How does this Kiro account sign in?";
@@ -2292,6 +2294,8 @@
 "kiroSignInStartUrl" = "Enter your IAM Identity Center start URL.";
 "kiroSignInStartUrlInvalid" = "Enter a start URL that begins with https://.";
 "kiroSignInUnfinished" = "Kiro did not finish signing in. Try again.";
+"kiroToolRestrictions" = "Kiro cannot enforce the tool restrictions for this task.";
+"kiroUsageLimit" = "This Kiro account has reached its usage limit.";
 "knowledgeDirectionActivityNoLongerHeard" = "no longer heard from you";
 "knowledgeDirectionActivityNotHeard" = "not heard from you";
 "knowledgeDirectionActivityNowHeard" = "now heard from you";

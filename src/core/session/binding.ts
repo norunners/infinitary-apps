@@ -51,6 +51,10 @@ export class SessionBinder {
    * its store cannot build a runtime.
    */
   async bind(accountId?: string, providerId?: string): Promise<SessionBinding> {
+    if (providerId && backendForProvider(providerId) === "kiro") {
+      if (!accountId) throw new Error("Kiro needs a signed-in account.");
+      return this.bindAccount(accountId, providerId);
+    }
     if (!accountId) {
       if (providerId && isCustomApiProvider(providerId))
         throw new Error("This custom connection needs its checked account.");

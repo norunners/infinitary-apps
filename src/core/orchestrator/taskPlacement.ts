@@ -309,6 +309,7 @@ export class TaskPlacement {
     reattach = false,
   ): Promise<SessionBinding> {
     if (!provider) return this.options.bind(undefined, undefined);
+    if (backendForProvider(provider) === "kiro") throw new Error(m.kiroHomeOnly());
     const antigravity = backendForProvider(provider) === "antigravity";
     if (antigravity) {
       if (!this.options.machines?.listsChange?.(machine, ANTIGRAVITY_ON_COMPUTERS))

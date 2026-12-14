@@ -1,4 +1,6 @@
 {
+  "kiroHomeOnly": "Tác vụ Kiro chỉ có thể chạy trên máy tính chính.",
+  "kiroRequestFailed": "Kiro không thể hoàn tất yêu cầu.",
   "kiroSignInChoose": "Chọn cách tài khoản Kiro này đăng nhập.",
   "kiroSignInCode": "Nhập mã này trên trang vừa mở, rồi quay lại đây.",
   "kiroSignInHow": "Tài khoản Kiro này đăng nhập bằng cách nào?",
@@ -6,5 +8,7 @@
   "kiroSignInRegionInvalid": "Nhập một vùng AWS, chẳng hạn us-east-1.",
   "kiroSignInStartUrl": "Nhập URL bắt đầu của IAM Identity Center của bạn.",
   "kiroSignInStartUrlInvalid": "Nhập một URL bắt đầu bằng https://.",
-  "kiroSignInUnfinished": "Kiro chưa đăng nhập xong. Hãy thử lại."
+  "kiroSignInUnfinished": "Kiro chưa đăng nhập xong. Hãy thử lại.",
+  "kiroToolRestrictions": "Kiro không thể áp dụng các giới hạn công cụ cho tác vụ này.",
+  "kiroUsageLimit": "Tài khoản Kiro này đã đạt giới hạn sử dụng."
 }

@@ -1,4 +1,6 @@
 {
+  "kiroHomeOnly": "لا يمكن تشغيل مهام Kiro إلا على الكمبيوتر الرئيسي.",
+  "kiroRequestFailed": "تعذّر على Kiro إكمال الطلب.",
   "kiroSignInChoose": "اختر طريقة تسجيل دخول حساب Kiro هذا.",
   "kiroSignInCode": "أدخل هذا الرمز في الصفحة التي تُفتح، ثم عُد إلى هنا.",
   "kiroSignInHow": "كيف يسجّل حساب Kiro هذا الدخول؟",
@@ -6,5 +8,7 @@
   "kiroSignInRegionInvalid": "أدخل منطقة AWS مثل us-east-1.",
   "kiroSignInStartUrl": "أدخل عنوان URL للبدء الخاص بـ IAM Identity Center.",
   "kiroSignInStartUrlInvalid": "أدخل عنوان URL للبدء يبدأ بـ https://.",
-  "kiroSignInUnfinished": "لم يُكمل Kiro تسجيل الدخول. حاول مرة أخرى."
+  "kiroSignInUnfinished": "لم يُكمل Kiro تسجيل الدخول. حاول مرة أخرى.",
+  "kiroToolRestrictions": "لا يستطيع Kiro فرض قيود الأدوات لهذه المهمة.",
+  "kiroUsageLimit": "بلغ حساب Kiro هذا حدّ الاستخدام."
 }

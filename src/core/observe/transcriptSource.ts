@@ -63,15 +63,14 @@ export function createCrewmateTranscriptResolver(deps: {
     if (backend === "pi") return { backend, path: task.sessionFile };
     // The app writes an Antigravity conversation's record itself, in the Pi
     // dialect, under the task's record folder (docs/antigravity-client.md).
-    if (backend === "antigravity") {
+    if (backend === "antigravity" || backend === "kiro") {
       if (!task.sessionFile) return { backend: "pi", path: null };
       return {
         backend: "pi",
         path: appCopyOf(deps.recordDirOf(task.id), recordNameOf(task.sessionFile)),
       };
     }
-    if (backend !== "claude" || !task.sessionFile)
-      return backend === "claude" ? { backend, path: null } : { backend: null, path: null };
+    if (!task.sessionFile) return { backend, path: null };
     const copy = appCopyOf(deps.recordDirOf(task.id), task.sessionFile);
     const client = clientFileOf(task, task.accountId, task.sessionFile);
     // The copy is the client's file up to the session's last copy, so the

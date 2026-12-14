@@ -13,6 +13,7 @@ import type {
 import { statusFromHealth } from "../accounts/accountBackend";
 import type { CredentialHealth, RenewalOutcome, RenewReason } from "../accounts/credentialHealth";
 import { hostEnv } from "../hostEnv";
+import { CATALOG_READ_CEILING_MS, type CatalogReadResult } from "../models/servedModels";
 import { readKiroStore } from "./kiroStore";
 
 export const KIRO_PROVIDER_ID = "kiro";
@@ -183,14 +184,26 @@ export class KiroAccountBackend implements AccountBackend {
 
   /** The account's own list, as `kiro-cli chat --list-models` names it; the last one read when this read fails. */
   async discoverModels(account: AccountRef): Promise<KiroModel[]> {
+    await this.readModels(account);
+    return this.models(account.accountId);
+  }
+
+  /** A fresh catalog read reports failures even while the last known list still serves. */
+  async readModels(account: AccountRef): Promise<CatalogReadResult> {
     try {
       const listed = parseModels(
-        await this.runCommand(["chat", "--list-models", "--format", "json"], account.dir),
+        await this.runCommand(["chat", "--list-models", "--format", "json"], account.dir, {
+          timeoutMs: CATALOG_READ_CEILING_MS,
+        }),
       );
+      if (!listed.length) return { status: "failed", reason: "empty" };
       this.lists.set(account.accountId, listed);
-      return [...listed];
-    } catch {
-      return this.models(account.accountId);
+      return { status: "ok", models: [...listed] };
+    } catch (error) {
+      if (isUnsigned(error)) return { status: "failed", reason: "signed_out" };
+      if ((error as NodeJS.ErrnoException)?.code === "ENOENT")
+        return { status: "failed", reason: "no_client" };
+      return { status: "failed", reason: "error" };
     }
   }
 

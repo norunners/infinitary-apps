@@ -2545,6 +2545,8 @@
     <string name="keptReviewUnnamed">正在等待审查：%1$s 因必需的批准而暂缓了合并。你的合并已保留，批准后就会执行。</string>
     <string name="keptSignIn">暂时无法合并：需要应用在 %1$s 的登录。你的合并已保留，等你重新登录后就会执行。</string>
     <string name="keptUnclear">暂时无法合并：%1$s 没有给出明确答复。你的合并已保留，应用稍后会再试。</string>
+    <string name="kiroHomeOnly">Kiro 任务只能在主电脑上运行。</string>
+    <string name="kiroRequestFailed">Kiro 无法完成请求。</string>
     <string name="kiroSignInChoose">请选择这个 Kiro 账户的登录方式。</string>
     <string name="kiroSignInCode">在打开的页面上输入这个代码，然后回到这里。</string>
     <string name="kiroSignInHow">这个 Kiro 账户用什么方式登录？</string>
@@ -2553,6 +2555,8 @@
     <string name="kiroSignInStartUrl">输入你的 IAM Identity Center 起始 URL。</string>
     <string name="kiroSignInStartUrlInvalid">请输入以 https:// 开头的起始 URL。</string>
     <string name="kiroSignInUnfinished">Kiro 没有完成登录。请再试一次。</string>
+    <string name="kiroToolRestrictions">Kiro 无法执行此任务的工具限制。</string>
+    <string name="kiroUsageLimit">此 Kiro 账户已达到用量上限。</string>
     <string name="knowledgeDirectionActivityNoLongerHeard">不再是听你说过的</string>
     <string name="knowledgeDirectionActivityNotHeard">没有听你说过</string>
     <string name="knowledgeDirectionActivityNowHeard">现在是听你说过的</string>

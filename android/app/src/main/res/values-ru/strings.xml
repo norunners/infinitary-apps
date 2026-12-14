@@ -2803,6 +2803,8 @@
     <string name="keptReviewUnnamed">Ожидание ревью: %1$s задерживает слияние до обязательного одобрения. Ваше слияние сохранено и выполнится после одобрения.</string>
     <string name="keptSignIn">Пока нельзя слить: приложению нужен вход в %1$s. Ваше слияние сохранено и выполнится, как только вы снова войдёте.</string>
     <string name="keptUnclear">Пока нельзя слить: от %1$s не пришло ясного ответа. Ваше слияние сохранено, и приложение скоро попробует снова.</string>
+    <string name="kiroHomeOnly">Задачи Kiro можно выполнять только на основном компьютере.</string>
+    <string name="kiroRequestFailed">Kiro не удалось выполнить запрос.</string>
     <string name="kiroSignInChoose">Выберите способ входа в этот аккаунт Kiro.</string>
     <string name="kiroSignInCode">Введите этот код на открывшейся странице, затем вернитесь сюда.</string>
     <string name="kiroSignInHow">Как вы входите в этот аккаунт Kiro?</string>
@@ -2811,6 +2813,8 @@
     <string name="kiroSignInStartUrl">Введите начальный URL вашего IAM Identity Center.</string>
     <string name="kiroSignInStartUrlInvalid">Введите начальный URL, который начинается с https://.</string>
     <string name="kiroSignInUnfinished">Не удалось завершить вход в Kiro. Попробуйте ещё раз.</string>
+    <string name="kiroToolRestrictions">Kiro не может применить ограничения на инструменты для этой задачи.</string>
+    <string name="kiroUsageLimit">Этот аккаунт Kiro достиг лимита использования.</string>
     <string name="knowledgeDirectionActivityNoLongerHeard">больше не услышано от вас</string>
     <string name="knowledgeDirectionActivityNotHeard">не услышано от вас</string>
     <string name="knowledgeDirectionActivityNowHeard">теперь услышано от вас</string>

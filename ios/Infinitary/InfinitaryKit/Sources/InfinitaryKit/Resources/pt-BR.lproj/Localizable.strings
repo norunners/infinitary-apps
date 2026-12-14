@@ -2284,6 +2284,8 @@
 "keptReviewUnnamed" = "Aguardando revisão: o %1$@ retém a mesclagem por uma aprovação obrigatória. Sua mesclagem está guardada e acontece assim que for aprovada.";
 "keptSignIn" = "Ainda não é possível mesclar: o app precisa do login no %1$@. Sua mesclagem está guardada e acontece assim que você fizer login de novo.";
 "keptUnclear" = "Ainda não é possível mesclar: o %1$@ não deu uma resposta clara. Sua mesclagem está guardada e o app tenta de novo em breve.";
+"kiroHomeOnly" = "As tarefas do Kiro só podem ser executadas no computador principal.";
+"kiroRequestFailed" = "O Kiro não conseguiu concluir a solicitação.";
 "kiroSignInChoose" = "Escolha como esta conta do Kiro faz login.";
 "kiroSignInCode" = "Digite este código na página que abrir e depois volte aqui.";
 "kiroSignInHow" = "Como esta conta do Kiro faz login?";
@@ -2292,6 +2294,8 @@
 "kiroSignInStartUrl" = "Digite o URL de início do seu IAM Identity Center.";
 "kiroSignInStartUrlInvalid" = "Digite um URL de início que comece com https://.";
 "kiroSignInUnfinished" = "O Kiro não terminou o login. Tente de novo.";
+"kiroToolRestrictions" = "O Kiro não pode aplicar as restrições de ferramentas desta tarefa.";
+"kiroUsageLimit" = "Esta conta do Kiro atingiu o limite de uso.";
 "knowledgeDirectionActivityNoLongerHeard" = "não é mais ouvida de você";
 "knowledgeDirectionActivityNotHeard" = "não ouvida de você";
 "knowledgeDirectionActivityNowHeard" = "agora ouvida de você";

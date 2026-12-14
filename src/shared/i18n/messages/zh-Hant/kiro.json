@@ -1,4 +1,6 @@
 {
+  "kiroHomeOnly": "Kiro 工作只能在主電腦上執行。",
+  "kiroRequestFailed": "Kiro 無法完成請求。",
   "kiroSignInChoose": "請選擇這個 Kiro 帳號的登入方式。",
   "kiroSignInCode": "在開啟的頁面上輸入這個代碼，然後回到這裡。",
   "kiroSignInHow": "這個 Kiro 帳號用什麼方式登入？",
@@ -6,5 +8,7 @@
   "kiroSignInRegionInvalid": "請輸入 AWS 區域，例如 us-east-1。",
   "kiroSignInStartUrl": "輸入你的 IAM Identity Center 起始 URL。",
   "kiroSignInStartUrlInvalid": "請輸入以 https:// 開頭的起始 URL。",
-  "kiroSignInUnfinished": "Kiro 沒有完成登入。請再試一次。"
+  "kiroSignInUnfinished": "Kiro 沒有完成登入。請再試一次。",
+  "kiroToolRestrictions": "Kiro 無法套用此工作的工具限制。",
+  "kiroUsageLimit": "此 Kiro 帳號已達使用量上限。"
 }

@@ -32,6 +32,17 @@ describe("Kiro ACP session factory", () => {
     );
   });
 
+  it.each([
+    { fenced: true },
+    { noRepositorySkills: true },
+    { approval: () => ({ mode: "ask" as const }) },
+  ] as const)(
+    "refuses restrictions the CLI cannot enforce before starting it: %o",
+    async (restrictions) => {
+      await expect(factory.open(spec(restrictions))).rejects.toThrow("cannot enforce");
+    },
+  );
+
   it("admits native steer and refuses a role that requires queued steer", async () => {
     await expect(factory.open(spec({ needs: { steer: "followup-queue" } }))).rejects.toThrow(
       "cannot steer the way this session needs",

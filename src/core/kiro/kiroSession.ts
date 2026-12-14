@@ -1,4 +1,5 @@
-import { randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
+import * as m from "@shared/i18n/messages.generated";
 import type { Reasoning } from "@shared/reasoning";
 import { AcpToolServer } from "../antigravity/acpToolServer";
 import { hostEnv, withTaskShell } from "../hostEnv";
@@ -12,7 +13,13 @@ import type {
   SessionSpec,
   ThinkingLevel,
 } from "../session/session";
-import { AcpConnection, type AcpLaunch, isRecord } from "./acpConnection";
+import {
+  ACP_AUTH_REQUIRED,
+  AcpConnection,
+  AcpError,
+  type AcpLaunch,
+  isRecord,
+} from "./acpConnection";
 import { KiroRecord } from "./kiroRecord";
 
 export const KIRO_MODEL_PROVIDER = "kiro";
@@ -41,7 +48,11 @@ const DEFAULT_CANCEL_GRACE_MS = 10_000;
 export class KiroSession implements ModelSession {
   private readonly listeners = new Set<(event: SessionEvent) => void>();
   private readonly toolServer: AcpToolServer;
-  private readonly record?: KiroRecord;
+  private record?: KiroRecord;
+  private instructions?: ServedInstructions;
+  private instructionsHeld = false;
+  private reportedLimit?: ReturnType<typeof cutOffOf>;
+  private cancelling?: { failure?: string };
   private readonly sessionSpec: SessionSpec;
   private readonly deps: KiroSessionDeps;
   private acp?: AcpConnection;
@@ -57,16 +68,7 @@ export class KiroSession implements ModelSession {
     this.sessionSpec = spec;
     this.deps = deps;
     this.toolServer = new AcpToolServer(spec.tools);
-    if (spec.shape.turns === "rolling") {
-      const resume = spec.shape.record.resume;
-      const sessionId = resume?.backend === "kiro" ? resume.sessionId : randomUUID();
-      this.record = new KiroRecord(
-        KiroRecord.pathIn(spec.shape.record.dir, sessionId),
-        sessionId,
-        spec.cwd,
-        deps.now,
-      );
-    }
+    this.instructions = spec.instructions.served;
     this.done = new Promise((resolve) => {
       this.finishDone = resolve;
     });
@@ -85,6 +87,8 @@ export class KiroSession implements ModelSession {
       return session;
     } catch (error) {
       session.dispose();
+      if (error instanceof AcpError && error.code === ACP_AUTH_REQUIRED)
+        deps.onCutOff?.(spec.binding.accountId, { class: "signed_out" });
       throw error;
     }
   }
@@ -123,7 +127,11 @@ export class KiroSession implements ModelSession {
   reasoning(): Reasoning | undefined {
     return undefined;
   }
-  serveInstructions(_instructions: ServedInstructions) {}
+  serveInstructions(instructions: ServedInstructions) {
+    if (instructions.sha === this.instructions?.sha) return;
+    this.instructions = instructions;
+    this.instructionsHeld = false;
+  }
   takeRenewal(): undefined {
     return undefined;
   }
@@ -136,39 +144,74 @@ export class KiroSession implements ModelSession {
     return held;
   }
 
-  prompt(text: string, images?: SessionImage[], order?: string): Promise<void> {
-    if (this.life !== "open") return Promise.reject(new Error("Kiro session is closed."));
-    if (this.running) return Promise.reject(new Error("Kiro session is busy."));
+  async prompt(text: string, images?: SessionImage[], order?: string): Promise<void> {
+    if (this.life !== "open") throw new Error("Kiro session is closed.");
+    if (this.running) throw new Error("Kiro session is busy.");
     this.running = true;
+    this.reportedLimit = undefined;
     this.output = "";
     this.emit({ type: "request_started" });
-    this.emit({ type: "input_read", textSha256: text, ...(order ? { order } : {}) });
-    return this.sendPrompt(text, images).finally(() => {
-      if (this.running) this.finishTurn();
-    });
+    try {
+      if (!this.acp?.alive) {
+        try {
+          await this.attach();
+        } catch (error) {
+          await this.acp?.close();
+          throw error;
+        }
+      }
+      if (!this.running || this.cancelling) return;
+      const answer = await this.sendPrompt(text, images, order);
+      if (!this.running) return;
+      if (this.reportedLimit) return this.limit(this.reportedLimit);
+      if (isRecord(answer)) {
+        const cutOff = cutOffOf(answer);
+        if (cutOff) return this.limit(cutOff);
+        if (answer.stopReason === "cancelled") return this.finishCancellation();
+      }
+      this.instructionsHeld = true;
+    } catch (error) {
+      if (this.cancelling) return this.finishCancellation();
+      if (this.reportedLimit) return this.limit(this.reportedLimit);
+      if (error instanceof AcpError && error.code === ACP_AUTH_REQUIRED) {
+        this.limit({ class: "signed_out" });
+      } else {
+        this.finishTurn(m.kiroRequestFailed());
+      }
+    } finally {
+      this.finishTurn(this.cancelling?.failure, !!this.cancelling);
+    }
   }
 
-  steer(text: string, images?: SessionImage[]): Promise<void> {
-    if (this.life !== "open") return Promise.reject(new Error("Kiro session is closed."));
-    if (!this.running || !this.acp) {
+  async steer(text: string, images?: SessionImage[], order?: string): Promise<void> {
+    if (this.life !== "open") throw new Error("Kiro session is closed.");
+    if (this.sessionSpec.shape.turns === "one") throw new Error("A one-shot cannot steer.");
+    if (!this.running || !this.acp || this.cancelling) {
       this.held.push(text);
-      return Promise.resolve();
+      return;
     }
-    return this.sendPrompt(text, images);
+    // A steer acknowledgement must never close the original prompt.
+    await this.sendPrompt(text, images, order, true);
+  }
+
+  private finishCancellation() {
+    this.finishTurn(this.cancelling?.failure, true);
   }
 
   async abort(failure?: string): Promise<void> {
-    if (!this.running || !this.acp) return;
-    this.acp.notify("session/cancel", { sessionId: this.id });
-    await new Promise((resolve) =>
-      setTimeout(resolve, this.deps.cancelGraceMs ?? DEFAULT_CANCEL_GRACE_MS),
-    );
-    // i18n-exempt: developer-facing session failure.
-    if (this.running) this.finishTurn(failure ?? "Kiro session aborted.", true);
+    if (!this.running || !this.acp || this.cancelling) return;
+    const acp = this.acp;
+    const cut = { failure };
+    this.cancelling = cut;
+    acp.notify("session/cancel", { sessionId: this.id });
+    const timer = setTimeout(() => {
+      if (this.cancelling === cut) void acp.close(500);
+    }, this.deps.cancelGraceMs ?? DEFAULT_CANCEL_GRACE_MS);
+    timer.unref();
   }
 
   async detach(): Promise<void> {
-    if (this.running) await this.abort();
+    if (this.running) return;
     const acp = this.acp;
     this.acp = undefined;
     await acp?.close();
@@ -194,62 +237,96 @@ export class KiroSession implements ModelSession {
       this.deps.launch ??
       ((base, root) => ({
         command: "kiro-cli",
-        args: ["acp"],
+        args: ["acp", "--agent-engine", "v3", "--auth-method", "cli"],
         cwd: this.sessionSpec.cwd,
         env: { ...base, XDG_DATA_HOME: root },
       }))
     )(env, this.sessionSpec.binding.rootDir);
     // i18n-exempt: developer-facing missing-client error.
     if (!launch) throw new Error("Kiro CLI is not installed."); // i18n-exempt: developer-facing missing-client error.
-    this.acp = new AcpConnection(launch, async () => null);
-    this.acp.onNotification((method, params) => this.onNotification(method, params));
-    this.acp.onExit(() => {
-      // i18n-exempt: developer-facing session failure.
-      if (this.running) this.finishTurn("Kiro ACP stopped.", true);
+    const acp = new AcpConnection(launch, async (method) => {
+      // No client-side consent path exists for Kiro yet. Never grant an unexpected request.
+      if (method === "session/request_permission") return { outcome: { outcome: "cancelled" } };
+      throw new AcpError(-32601, "Unsupported Kiro request.");
     });
-    await this.acp.request(
+    this.acp = acp;
+    const wait = this.deps.openWaitMs ?? DEFAULT_OPEN_WAIT_MS;
+    await acp.request(
       "initialize",
       {
         protocolVersion: ACP_PROTOCOL_VERSION,
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
         clientInfo: { name: "infinitary", title: "Infinitary", version: this.deps.clientVersion },
       },
-      this.deps.openWaitMs ?? DEFAULT_OPEN_WAIT_MS,
+      wait,
     );
-    await this.toolServer.start();
-    const resume =
-      this.sessionSpec.shape.turns === "rolling" ? this.sessionSpec.shape.record.resume : undefined;
-    let opened: unknown;
-    if (resume?.backend === "kiro") {
+    const { cwd, shape, model, tools } = this.sessionSpec;
+    const mcpServers = tools.length ? [{ type: "http", ...(await this.toolServer.start()) }] : [];
+    const params = { cwd, mcpServers };
+    const resume = shape.turns === "rolling" ? shape.record.resume : undefined;
+    const previous = this.id || (resume?.backend === "kiro" ? resume.sessionId : "");
+    let id = "";
+    if (previous) {
       try {
-        opened = await this.acp.request("session/resume", {
-          sessionId: resume.sessionId,
-          cwd: this.sessionSpec.cwd,
-        });
-      } catch {
-        // A vendor root may retain no resumable conversation after a sweep; the
-        // shared seam promises a fresh conversation rather than a permanent attach failure.
-        opened = await this.acp.request("session/new", { cwd: this.sessionSpec.cwd });
+        await acp.request("session/load", { ...params, sessionId: previous }, wait);
+        id = previous;
+      } catch (error) {
+        // A missing conversation may start fresh. Never hide an auth or transport failure.
+        if (!(error instanceof AcpError) || error.code === ACP_AUTH_REQUIRED) throw error;
       }
-    } else {
-      opened = await this.acp.request("session/new", { cwd: this.sessionSpec.cwd });
     }
-    this.id =
-      isRecord(opened) && typeof opened.sessionId === "string"
-        ? opened.sessionId
-        : resume?.backend === "kiro"
-          ? resume.sessionId
-          : "";
-    // i18n-exempt: developer-facing protocol error.
-    if (!this.id) throw new Error("Kiro opened no conversation."); // i18n-exempt: developer-facing protocol error.
-    this.record?.stamp(
-      this.sessionSpec.shape.turns === "rolling" ? this.sessionSpec.shape.record.stamp : undefined,
-    );
+    if (!id) {
+      const opened = await acp.request("session/new", params, wait);
+      if (!isRecord(opened) || typeof opened.sessionId !== "string" || !opened.sessionId)
+        throw new Error("Kiro opened no conversation.");
+      id = opened.sessionId;
+    }
+    if (model) {
+      const answer = await acp.request(
+        "session/set_config_option",
+        {
+          sessionId: id,
+          configId: "model",
+          value: model.id,
+        },
+        wait,
+      );
+      if (
+        !isRecord(answer) ||
+        !Array.isArray(answer.configOptions) ||
+        !answer.configOptions.some(
+          (item) => isRecord(item) && item.id === "model" && item.currentValue === model.id,
+        )
+      )
+        throw new Error("Kiro did not select the requested model.");
+    }
+    this.id = id;
+    this.instructionsHeld = false;
+    if (shape.turns === "rolling") {
+      this.record = new KiroRecord(KiroRecord.pathIn(shape.record.dir, id), id, cwd, this.deps.now);
+      this.record.stamp(shape.record.stamp);
+    }
+    // session/load can replay old updates. Only live updates belong in this turn.
+    acp.onNotification((method, params) => {
+      if (this.acp === acp && this.running) this.onNotification(method, params);
+    });
   }
 
-  private sendPrompt(text: string, images?: SessionImage[]): Promise<void> {
+  private sendPrompt(
+    text: string,
+    images?: SessionImage[],
+    order?: string,
+    steer = false,
+  ): Promise<unknown> {
     if (!this.acp) return Promise.reject(new Error("Kiro ACP is not connected."));
+    const lead =
+      this.instructionsHeld || steer
+        ? ""
+        : [this.sessionSpec.instructions.base, this.instructions?.text]
+            .filter(Boolean)
+            .join("\n\n");
     const prompt = [
+      ...(lead ? [{ type: "text", text: lead }] : []),
       { type: "text", text },
       ...(images ?? []).map((image) => ({
         type: "image",
@@ -257,9 +334,14 @@ export class KiroSession implements ModelSession {
         mimeType: image.mimeType,
       })),
     ];
-    return this.acp.request("session/prompt", { sessionId: this.id, prompt }).then(() => {
-      if (this.running) this.finishTurn();
+    const entry = this.record?.user(text, images);
+    this.emit({
+      type: "input_read",
+      textSha256: createHash("sha256").update(text).digest("hex"),
+      ...(entry ? { entry: `id:${this.id}/${entry}` } : {}),
+      ...(order ? { order } : {}),
     });
+    return this.acp.request("session/prompt", { sessionId: this.id, prompt });
   }
 
   private onNotification(method: string, params: unknown): void {
@@ -267,42 +349,50 @@ export class KiroSession implements ModelSession {
     const update = isRecord(params.update) ? params.update : params;
     const kind = typeof update.sessionUpdate === "string" ? update.sessionUpdate : "";
     const text =
-      typeof update.delta === "string"
-        ? update.delta
-        : typeof update.text === "string"
-          ? update.text
-          : "";
-    if (kind.includes("thought") && text)
+      isRecord(update.content) && typeof update.content.text === "string"
+        ? update.content.text
+        : typeof update.delta === "string"
+          ? update.delta
+          : typeof update.text === "string"
+            ? update.text
+            : "";
+    if (kind === "agent_thought_chunk" && text) {
+      this.record?.thinking(text);
       this.emit({ type: "thinking_delta", taskId: this.sessionSpec.owner, text });
-    if (kind.includes("message") && text) {
+    }
+    if (kind === "agent_message_chunk" && text) {
       this.output += text;
+      this.record?.text(text);
       this.emit({ type: "assistant_delta", taskId: this.sessionSpec.owner, text });
     }
-    const cutOff = cutOffOf(update);
-    if (cutOff) {
+    this.reportedLimit ??= cutOffOf(update);
+  }
+
+  private limit(cutOff: NonNullable<ReturnType<typeof cutOffOf>>) {
+    if (!this.running) return;
+    const binding = this.sessionSpec.binding;
+    if (binding.backend === "kiro") this.deps.onCutOff?.(binding.accountId, cutOff);
+    this.finishTurn(
+      cutOff.class === "signed_out"
+        ? m.settingsSubscriptionsSignedOutHoldText()
+        : m.kiroUsageLimit(),
+      false,
+      cutOff,
+    );
+  }
+
+  private finishTurn(error?: string, aborted = false, cutOff?: ReturnType<typeof cutOffOf>): void {
+    if (!this.running) return;
+    this.running = false;
+    this.cancelling = undefined;
+    this.record?.end(error ? "error" : aborted ? "aborted" : "stop", this.modelRef(), error);
+    if (error)
       this.emit({
         type: "turn_failed",
         taskId: this.sessionSpec.owner,
-        // i18n-exempt: developer-facing typed cut-off record.
-        error: "Kiro reached its typed limit.",
-        cutOff,
+        error,
+        ...(cutOff ? { cutOff } : {}),
       });
-      this.deps.onCutOff?.(
-        this.sessionSpec.binding.backend === "kiro" ? this.sessionSpec.binding.accountId : "",
-        cutOff,
-      );
-      // i18n-exempt: developer-facing typed cut-off record.
-      this.finishTurn("Kiro reached its typed limit.", true);
-      return;
-    }
-    if (kind === "turn_end" || kind === "turn_complete" || kind === "session_end")
-      this.finishTurn();
-  }
-
-  private finishTurn(error?: string, aborted = false): void {
-    if (!this.running) return;
-    this.running = false;
-    if (error) this.emit({ type: "turn_failed", taskId: this.sessionSpec.owner, error });
     this.emit({ type: "turn_end", taskId: this.sessionSpec.owner });
     this.emit({
       type: "turn_closed",

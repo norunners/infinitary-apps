@@ -2,7 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 
 /**
  * One Agent Client Protocol connection: JSON-RPC 2.0, one message per line,
- * over the stdin and stdout of the program it started (`agy acp`). It
+ * over the stdin and stdout of the program it started (`kiro-cli acp`). It
  * speaks the protocol's framing and nothing of its methods: requests out,
  * their answers back, the program's notifications and its own requests
  * (a permission question) handed to the owner. Anything on a line that is
@@ -251,7 +251,7 @@ export class AcpConnection {
       waiting.reject(
         new AcpError(
           typeof code === "number" ? code : 0,
-          typeof words === "string" ? words : "Antigravity refused the request.",
+          typeof words === "string" ? words : "Kiro refused the request.",
           data,
         ),
       );

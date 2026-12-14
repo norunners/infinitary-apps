@@ -9,6 +9,7 @@ import {
   isPiProvider,
   isRetiredProvider,
   PROVIDER_CATALOG,
+  providerFencesReaders,
   providerServesRole,
   providerSignInNote,
 } from "./providers";
@@ -56,6 +57,7 @@ describe("PROVIDER_CATALOG", () => {
   it("routes native Kiro through its own account backend", () => {
     expect(backendForProvider("kiro")).toBe("kiro");
     expect(isPiProvider("kiro")).toBe(false);
+    expect(providerFencesReaders("kiro")).toBe(false);
   });
 
   it("serves every subscription through Pi, Claude and Antigravity the exceptions (captain, 2026-09-24, 2026-11-11)", () => {
@@ -110,9 +112,11 @@ describe("PROVIDER_CATALOG", () => {
   });
 
   // Intent: INF-11256's approved plan - Antigravity runs crewmates only.
-  it("lets every offered provider run the crew, and every one but Antigravity the Firstmate, Claude (W1) included", () => {
+  it("lets every offered provider run the crew, and every one but Antigravity and Kiro the Firstmate, Claude (W1) included", () => {
     for (const entry of PROVIDER_CATALOG) {
-      expect(providerServesRole(entry.id, "firstmate")).toBe(entry.id !== ANTIGRAVITY_PROVIDER_ID);
+      expect(providerServesRole(entry.id, "firstmate")).toBe(
+        entry.id !== ANTIGRAVITY_PROVIDER_ID && entry.id !== "kiro",
+      );
       expect(providerServesRole(entry.id, "crewmate")).toBe(true);
     }
     expect(providerServesRole(CLAUDE_PROVIDER_ID, "firstmate")).toBe(true);

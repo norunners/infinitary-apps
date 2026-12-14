@@ -2284,6 +2284,8 @@
 "keptReviewUnnamed" = "En attente de revue : %1$@ retient la fusion pour une approbation requise. Votre fusion est conservée et s’exécutera une fois approuvée.";
 "keptSignIn" = "Fusion impossible pour l’instant : la connexion %1$@ de l’app est nécessaire. Votre fusion est conservée et s’exécutera dès que vous vous reconnecterez.";
 "keptUnclear" = "Fusion impossible pour l’instant : %1$@ n’a pas donné de réponse claire. Votre fusion est conservée et l’app réessaie sous peu.";
+"kiroHomeOnly" = "Les tâches Kiro ne peuvent s’exécuter que sur l’ordinateur principal.";
+"kiroRequestFailed" = "Kiro n’a pas pu traiter la demande.";
 "kiroSignInChoose" = "Choisissez comment ce compte Kiro se connecte.";
 "kiroSignInCode" = "Saisissez ce code sur la page qui s’ouvre, puis revenez ici.";
 "kiroSignInHow" = "Comment ce compte Kiro se connecte-t-il ?";
@@ -2292,6 +2294,8 @@
 "kiroSignInStartUrl" = "Saisissez l’URL de démarrage de votre IAM Identity Center.";
 "kiroSignInStartUrlInvalid" = "Saisissez une URL de démarrage qui commence par https://.";
 "kiroSignInUnfinished" = "Kiro n’a pas fini de se connecter. Réessayez.";
+"kiroToolRestrictions" = "Kiro ne peut pas appliquer les restrictions sur les outils pour cette tâche.";
+"kiroUsageLimit" = "Ce compte Kiro a atteint sa limite d’utilisation.";
 "knowledgeDirectionActivityNoLongerHeard" = "n’est plus entendue de vous";
 "knowledgeDirectionActivityNotHeard" = "pas entendue de vous";
 "knowledgeDirectionActivityNowHeard" = "maintenant entendue de vous";

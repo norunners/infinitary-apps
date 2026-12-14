@@ -2284,6 +2284,8 @@
 "keptReviewUnnamed" = "正在等待审查：%1$@ 因必需的批准而暂缓了合并。你的合并已保留，批准后就会执行。";
 "keptSignIn" = "暂时无法合并：需要应用在 %1$@ 的登录。你的合并已保留，等你重新登录后就会执行。";
 "keptUnclear" = "暂时无法合并：%1$@ 没有给出明确答复。你的合并已保留，应用稍后会再试。";
+"kiroHomeOnly" = "Kiro 任务只能在主电脑上运行。";
+"kiroRequestFailed" = "Kiro 无法完成请求。";
 "kiroSignInChoose" = "请选择这个 Kiro 账户的登录方式。";
 "kiroSignInCode" = "在打开的页面上输入这个代码，然后回到这里。";
 "kiroSignInHow" = "这个 Kiro 账户用什么方式登录？";
@@ -2292,6 +2294,8 @@
 "kiroSignInStartUrl" = "输入你的 IAM Identity Center 起始 URL。";
 "kiroSignInStartUrlInvalid" = "请输入以 https:// 开头的起始 URL。";
 "kiroSignInUnfinished" = "Kiro 没有完成登录。请再试一次。";
+"kiroToolRestrictions" = "Kiro 无法执行此任务的工具限制。";
+"kiroUsageLimit" = "此 Kiro 账户已达到用量上限。";
 "knowledgeDirectionActivityNoLongerHeard" = "不再是听你说过的";
 "knowledgeDirectionActivityNotHeard" = "没有听你说过";
 "knowledgeDirectionActivityNowHeard" = "现在是听你说过的";
